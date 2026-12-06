@@ -392,10 +392,13 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
 
   /* Demande du client */
   function normPhone(p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 8) d = '509' + d; return d; }
+  function cleanTx(v) { var t = String(v || '').replace(/\s+/g, ''); return /^[A-Za-z0-9-]{4,40}$/.test(t) ? t : ''; }
+  function waHref(msg) { return 'https://wa.me/' + PAY.number + '?text=' + encodeURIComponent(msg); }
+  function smsHref(msg) { return 'sms:+' + PAY.number + '?body=' + encodeURIComponent(msg); }
   function buildRequest() {
     var f = S.form, plan = S.mode === 'credit' ? { id: 'credit', label: 'Recharge de crédit', price: S.topup } : planById(S.plan);
-    var mt = curMethod(), req = { n: f.name.trim(), p: plan.id, a: plan.price, t: f.tx.trim(), c: clientTag(), w: normPhone(f.phone), m: mt.id };
-    return ['Klinik : demande d’accès', 'Nom : ' + req.n, 'Formule : ' + plan.label + ' (' + htg(plan.price).replace(/[\u00a0\u202f]/g, ' ') + ')', 'Moyen de paiement : ' + mt.label, mt.line + req.t, 'Code client : ' + tagFmt(req.c), 'KLK-REQ:' + b64u(enc.encode(JSON.stringify(req)))].join('\n');
+    var mt = curMethod(), tx = cleanTx(f.tx), req = { n: '', p: plan.id, a: plan.price, t: tx, c: clientTag(), w: '', m: mt.id };
+    return ['Klinik : demande d’accès', 'Formule : ' + plan.label + ' (' + htg(plan.price).replace(/[  ]/g, ' ') + ')', 'Moyen de paiement : ' + mt.label, mt.line + (tx || 'je joins la capture du SMS'), 'Code client : ' + tagFmt(req.c), 'KLK-REQ:' + b64u(enc.encode(JSON.stringify(req)))].join('\n');
   }
   function parseRequest(text) {
     var m = String(text || '').match(/KLK-REQ:([A-Za-z0-9_-]+)/);
@@ -406,18 +409,17 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     if (!plan || plan.id === 'essai' || typeof r.n !== 'string' || typeof r.t !== 'string' || !/^[0-9a-f]{8}$/.test(r.c || '')) return null;
     return { name: r.n.slice(0, 80), plan: plan, tx: r.t.slice(0, 40), tag: r.c, phone: /^\d{8,15}$/.test(r.w || '') ? r.w : '', method: methodById(r.m).id };
   }
-  /* Demande d'essai gratuit (le client envoie son nom, son WhatsApp et son niveau ; rien n'est envoyé tout seul). */
+  /* Demande d'essai gratuit : un seul geste. Le message est prêt à l'avance et s'ouvre dans WhatsApp ; son numéro WhatsApp arrive avec son message. Rien n'est envoyé tout seul. */
   function buildLead() {
-    var f = S.form, L = S.lead || {};
-    var req = { n: (f.lname || '').trim(), w: normPhone(f.lphone), l: L.lvl || '', s: (f.school || '').trim().slice(0, 60), c: clientTag(), k: L.news ? 1 : 0 };
-    return ['Klinik : demande d’essai gratuit de 24 h', 'Nom : ' + req.n, 'WhatsApp : ' + req.w, 'Niveau : ' + (levelLabel(req.l) || 'non précisé'), req.s ? 'École ou université : ' + req.s : '', 'Code client : ' + tagFmt(req.c), 'KLK-LEAD:' + b64u(enc.encode(JSON.stringify(req)))].filter(Boolean).join('\n');
+    var req = { n: '', w: '', l: '', s: '', c: clientTag(), k: 0 };
+    return ['Klinik : demande d’essai gratuit de 24 h', 'Code client : ' + tagFmt(req.c), 'KLK-LEAD:' + b64u(enc.encode(JSON.stringify(req)))].join('\n');
   }
   function parseLead(text) {
     var m = String(text || '').match(/KLK-LEAD:([A-Za-z0-9_-]+)/);
     if (!m) return null;
     var r; try { r = JSON.parse(dec.decode(unb64u(m[1]))); } catch (e) { return null; }
-    if (!r || typeof r.n !== 'string' || r.n.trim().length < 2 || !/^[0-9a-f]{8}$/.test(r.c || '') || !/^\d{8,15}$/.test(r.w || '')) return null;
-    return { name: r.n.slice(0, 80), phone: r.w, level: levelLabel(r.l) ? r.l : '', school: String(r.s || '').slice(0, 60), tag: r.c, news: r.k === 1 };
+    if (!r || !/^[0-9a-f]{8}$/.test(r.c || '')) return null;
+    return { name: String(r.n || '').trim().slice(0, 80), phone: /^\d{8,15}$/.test(r.w || '') ? r.w : '', level: levelLabel(r.l) ? r.l : '', school: String(r.s || '').slice(0, 60), tag: r.c, news: r.k === 1 };
   }
 
   /* Administration */
@@ -473,7 +475,7 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
   function siteUrl() { try { return location.href.split('#')[0].split('?')[0]; } catch (e) { return ''; } }
   function relanceMessage(c) {
     var first = String(c.name || '').trim().split(/\s+/)[0] || '';
-    return 'Bonjour ' + first + ', c’est ' + AUTHOR.split(' ')[0] + ' de ' + NAME + '. Ton essai gratuit s’est terminé' + (c.trialExp ? ' le ' + dateFr(dateOfSec(c.trialExp)) : '') + '. J’espère qu’il t’a été utile !\n\nPour continuer, deux choix :\n1. T’abonner pour tout ouvrir sans compter (' + subLine() + ').\n2. Recharger un petit crédit à partir de ' + htg(USAGE.topups[0]) + ' et ne payer que ce que tu ouvres.\nTu paies par NatCash au ' + PAY.shown + ' (ou depuis l’étranger). Dans ' + NAME + ', touche Profil puis « Recharger mon crédit », choisis ton accès et envoie-moi ta demande ; je te réponds avec ton code.\n\n' + siteUrl();
+    return 'Bonjour' + (first ? ' ' + first : '') + ', c’est ' + AUTHOR.split(' ')[0] + ' de ' + NAME + '. Ton essai gratuit s’est terminé' + (c.trialExp ? ' le ' + dateFr(dateOfSec(c.trialExp)) : '') + '. J’espère qu’il t’a été utile !\n\nPour continuer, deux choix :\n1. T’abonner pour tout ouvrir sans compter (' + subLine() + ').\n2. Recharger un petit crédit à partir de ' + htg(USAGE.topups[0]) + ' et ne payer que ce que tu ouvres.\nTu paies par NatCash au ' + PAY.shown + ' (ou depuis l’étranger). Dans ' + NAME + ', touche Profil puis « Recharger mon crédit », choisis ton accès et envoie-moi ta demande ; je te réponds avec ton code.\n\n' + siteUrl();
   }
   function csvCell(v) { v = String(v == null ? '' : v); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function contactsCsv() {
@@ -506,7 +508,10 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
       if (!hasCredit()) return '<div class="stack">' + banner('warn', 'Ton essai gratuit est terminé', 'Pour continuer : abonne-toi pour tout ouvrir sans compter, ou recharge un petit crédit à partir de ' + htg(USAGE.topups[0]) + '.') + '<button class="btn" data-act="plans-sub">S’abonner (illimité)</button><button class="btn sec" data-act="plans-credit">Recharger dès ' + htg(USAGE.topups[0]) + '</button></div>';
       return '';
     }
-    if (!S.sub && !everTried()) return '<button class="card" data-act="plans"><span class="label" style="color:var(--brand);display:block">Essai gratuit de 24 h</span><span class="small muted" style="display:block">Ouvre tout le contenu pendant une journée, sans payer. Touche ici pour demander ton code.</span></button>';
+    if (!S.sub && !everTried()) {
+      if (store.get('lead', null)) return '<button class="card" data-act="plans"><span class="label" style="color:var(--brand);display:block">Ta demande d’essai est envoyée</span><span class="small muted" style="display:block">Quand tu reçois ton code par WhatsApp, touche ici pour le coller. Pas de réponse ? Tu peux redemander au même endroit.</span></button>';
+      return '<a class="card" data-act="leadgo" href="' + esc(waHref(buildLead())) + '" target="_blank" rel="noopener noreferrer" style="display:block;color:inherit;text-decoration:none"><span class="label" style="color:var(--brand);display:block">Essai gratuit de 24 h</span><span class="small muted" style="display:block">Ouvre tout le contenu pendant une journée, sans payer. Touche ici : WhatsApp s’ouvre avec ton message déjà écrit.</span></a>';
+    }
     return '';
   }
   function copyText(t) {
@@ -1029,25 +1034,16 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
   }
   function leadCard() {
     if (isSub() || everTried()) return '';
-    var L = S.lead || {};
-    var out = '<div class="card stack" id="trial"><span class="label">Essai gratuit de 24 h</span><h3>Ouvre tout ' + NAME + ' pendant une journée</h3>' +
-      '<p class="small">Pendant 24 h, tout le contenu payant s’ouvre sans rien déduire. Dis-moi qui tu es : je t’envoie ton code par WhatsApp. Aucun paiement n’est demandé. Après l’essai, tu continues dès ' + htg(USAGE.topups[0]) + ', ou tu t’arrêtes.</p>' +
-      field('lname', 'Ton nom', { ph: 'Prénom et nom', ac: 'name' }) +
-      field('lphone', 'Ton numéro WhatsApp', { type: 'tel', ph: '509 …', mode: 'tel', ac: 'tel' }) +
-      '<span class="label">Tu es</span>' + chips(LEVELS, L.lvl || '', 'lead-lvl') +
-      field('school', 'École ou université (facultatif)', { ph: 'Ex. : Faculté de médecine, Port-au-Prince' }) +
-      checkRow('lead-ok', !!L.ok, 'J’accepte que l’auteur garde mon nom et mon numéro WhatsApp pour m’envoyer mon code et me rappeler la fin de mon essai.') +
-      checkRow('lead-news', !!L.news, 'Je veux aussi recevoir les nouveautés de ' + NAME + ' (nouveaux chapitres, offres). Je peux arrêter quand je veux.') +
-      '<button class="btn" data-act="leadsend">Préparer ma demande d’essai</button>' + note('alert', S.leadErr);
+    var msg = buildLead(), out = '<div class="card stack" id="trial"><span class="label">Essai gratuit de 24 h</span><h3>Ouvre tout ' + NAME + ' pendant une journée</h3>' +
+      '<p class="small">Un seul geste : touche le bouton. WhatsApp s’ouvre avec ton message déjà écrit, tu l’envoies, et je te réponds avec ton code. Pendant 24 h, tout le contenu payant s’ouvre sans rien déduire. Aucun paiement n’est demandé.</p>' +
+      '<a class="btn" data-act="leadgo" href="' + esc(waHref(msg)) + '" target="_blank" rel="noopener noreferrer">Demander mon essai gratuit</a>';
     if (S.leadMsg) {
-      var wa = 'https://wa.me/' + PAY.number + '?text=' + encodeURIComponent(S.leadMsg), sms = 'sms:+' + PAY.number + '?body=' + encodeURIComponent(S.leadMsg);
-      out += '<div id="leadbox" class="stack"><span class="label">Ton message</span><textarea class="codebox" readonly rows="8" aria-label="Message à envoyer">' + esc(S.leadMsg) + '</textarea>' +
-        '<a class="btn" href="' + wa + '" target="_blank" rel="noopener noreferrer">Envoyer par WhatsApp</a>' +
-        '<a class="btn sec" href="' + sms + '">Envoyer par SMS</a>' +
-        '<button class="btn sec" data-act="copy" data-what="lead">' + (S.copied === 'lead' ? 'Message copié' : 'Copier le message') + '</button>' +
-        '<p class="small muted">Envoie ce message au ' + PAY.shown + '. Quand tu reçois ton code, colle-le dans la case « Active ton code », en bas de cette page.</p></div>';
+      out += '<div id="leadbox" class="stack">' + banner('ok', 'Ton message est prêt', 'Envoie-le dans WhatsApp. Quand tu reçois ton code, colle-le dans la case « Active ton code », tout en bas de cette page.') +
+        '<p class="small muted">WhatsApp ne s’est pas ouvert ? Utilise l’un de ces boutons.</p>' +
+        '<a class="btn sec" href="' + esc(smsHref(S.leadMsg)) + '">Envoyer par SMS</a>' +
+        '<button class="btn sec" data-act="copy" data-what="lead">' + (S.copied === 'lead' ? 'Message copié' : 'Copier le message') + '</button></div>';
     }
-    return out + '<p class="small muted">Ton nom et ton numéro ne partent que dans le message que tu envoies toi-même. Tu peux en demander la suppression à tout moment en écrivant au ' + PAY.shown + '.</p></div>';
+    return out + '<p class="small muted">En envoyant ce message, tu me donnes ton numéro WhatsApp pour que je t’envoie ton code. Tu peux en demander la suppression à tout moment au ' + PAY.shown + '.</p></div>';
   }
   /* Carte « S'abonner » : l'abonnement illimité, en un geste, comme au début. */
   function subscribeCard() {
@@ -1064,13 +1060,12 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
   function viewPlans() {
     var monthly = PLANS[0], credit = S.mode === 'credit';
     var cur = credit ? { label: 'Recharge de crédit', price: S.topup } : PLANS.filter(function (p) { return p.id === S.plan; })[0];
-    var out = '<h1>Accès complet à ' + NAME + '</h1>' + note('warn', S.need) +
+    var out = '<h1>Accès complet à ' + NAME + '</h1>' + note('warn', S.need) + leadCard() +
       '<p class="muted">Les contenus gratuits le restent. Pour tout ouvrir, tu as deux choix : t’abonner (illimité, sans compter) ou recharger un petit crédit et ne payer que ce que tu utilises. Dans les deux cas, tu paies par NatCash (ou depuis l’étranger) puis tu reçois ton code.</p><a class="btn sec" href="guide.html">Voir le guide pas à pas</a>';
     if (isSub() && isTrialPlan(S.sub.plan)) out += banner('ok', 'Essai gratuit actif', 'Il se termine le ' + esc(dateTimeFr(S.sub.exp)) + '. Tant qu’il dure, rien n’est déduit de ton crédit. Ensuite, tu continues dès ' + htg(USAGE.topups[0]) + '.');
     else if (isSub()) out += banner('ok', 'Forfait actif', 'Il se termine le ' + esc(dateFr(dateOfSec(S.sub.exp))) + ' (' + restants(daysLeft()) + '). Tant qu’il dure, rien n’est déduit de ton crédit.');
     else if (S.sub && isTrialPlan(S.sub.plan)) out += banner('warn', 'Ton essai gratuit est terminé', 'Il s’est terminé le ' + esc(dateTimeFr(S.sub.exp)) + '. Pour continuer, abonne-toi pour tout ouvrir sans compter (carte ci-dessous), ou recharge un petit crédit à partir de ' + htg(USAGE.topups[0]) + '.');
     else if (S.sub) out += banner('warn', 'Forfait terminé', 'Ton forfait s’est terminé le ' + esc(dateFr(dateOfSec(S.sub.exp))) + '. Recharge ton crédit ou prends un nouveau forfait pour retrouver tout le contenu.');
-    out += leadCard();
     out += subscribeCard();
     out += creditCard(true);
     out += '<div class="card stack"><span class="label">Tarif à l’usage</span>' +
@@ -1117,17 +1112,14 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     out += '</div>';
 
     out += '<div class="card stack"><span class="label">3. Envoie ta demande</span>' +
-      field('name', 'Ton nom', { ph: 'Prénom et nom', ac: 'name' }) +
-      field('phone', 'Ton numéro WhatsApp (facultatif)', { type: 'tel', ph: '509 …', mode: 'tel', ac: 'tel' }) +
-      field('tx', mt.txLabel, { ph: mt.txHint }) +
-      '<button class="btn" data-act="reqsend">Préparer ma demande</button>' + note('alert', S.reqErr);
+      '<p class="small muted">Un seul geste : touche le bouton. WhatsApp s’ouvre avec ta demande déjà écrite ; tu n’as plus qu’à l’envoyer. Si tu veux aller plus vite, ajoute le numéro du SMS ci-dessous, ou joins la capture d’écran du SMS dans WhatsApp.</p>' +
+      field('tx', 'Numéro de transaction ou de référence (facultatif)', { ph: mt.txHint }) +
+      '<a class="btn" id="reqgo" data-act="reqgo" href="' + esc(waHref(buildRequest())) + '" target="_blank" rel="noopener noreferrer">Envoyer ma demande sur WhatsApp</a>';
     if (S.req) {
-      var wa = 'https://wa.me/' + PAY.number + '?text=' + encodeURIComponent(S.req), sms = 'sms:+' + PAY.number + '?body=' + encodeURIComponent(S.req);
-      out += '<div id="reqbox" class="stack"><span class="label">Ton message</span><textarea class="codebox" readonly rows="10" aria-label="Message à envoyer">' + esc(S.req) + '</textarea>' +
-        '<a class="btn" href="' + wa + '" target="_blank" rel="noopener noreferrer">Envoyer par WhatsApp</a>' +
-        '<a class="btn sec" href="' + sms + '">Envoyer par SMS</a>' +
-        '<button class="btn sec" data-act="copy" data-what="req">' + (S.copied === 'req' ? 'Message copié' : 'Copier le message') + '</button>' +
-        '<p class="small muted">Envoie ce message au ' + PAY.shown + '. Si les boutons ne s’ouvrent pas, copie le message et colle-le dans WhatsApp ou dans un SMS.</p></div>';
+      out += '<div id="reqbox" class="stack">' + banner('ok', 'Ta demande est prête', 'Envoie-la dans WhatsApp. Je vérifie ton paiement puis je te réponds avec ton code.') +
+        '<p class="small muted">WhatsApp ne s’est pas ouvert ? Utilise l’un de ces boutons.</p>' +
+        '<a class="btn sec" href="' + esc(smsHref(S.req)) + '">Envoyer par SMS</a>' +
+        '<button class="btn sec" data-act="copy" data-what="req">' + (S.copied === 'req' ? 'Message copié' : 'Copier le message') + '</button></div>';
     }
     out += '</div>';
 
@@ -1222,8 +1214,8 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     if (a.lead) {
       var l = a.lead, ct = contactFind(l.tag, l.phone), cs = ct ? contactState(ct) : '', lh = a.lh || '24';
       out += '<div class="card stack" style="background:var(--bg)"><span class="label">Demande d’essai gratuit</span>' +
-        '<p><strong>' + esc(l.name) + '</strong> · ' + esc(levelLabel(l.level) || 'niveau non précisé') + (l.school ? ' · ' + esc(l.school) : '') + '</p>' +
-        '<p class="small muted">WhatsApp ' + esc(l.phone) + ' · Code client ' + tagFmt(l.tag) + (l.news ? ' · accepte les nouveautés' : '') + '</p>' +
+        '<p><strong>' + esc(l.name || 'Nouveau contact') + '</strong>' + (levelLabel(l.level) ? ' · ' + esc(levelLabel(l.level)) : '') + (l.school ? ' · ' + esc(l.school) : '') + '</p>' +
+        '<p class="small muted">' + (l.phone ? 'WhatsApp ' + esc(l.phone) : 'Son numéro WhatsApp est celui de la conversation') + ' · Code client ' + tagFmt(l.tag) + (l.news ? ' · accepte les nouveautés' : '') + '</p>' +
         (cs === 'client' ? banner('info', 'Déjà client', 'Cette personne a déjà payé. Un essai n’est pas utile : réponds-lui simplement.') : '') +
         (ct && ct.trialExp ? banner('alert', 'Essai déjà donné', 'Un essai a déjà été donné à ce contact (' + (cs === 'essai' ? 'il est encore en cours, fin le ' : 'terminé le ') + esc(dateTimeFr(ct.trialExp)) + '). Ne donne pas un deuxième essai ; relance-le plutôt pour un crédit.') : '') +
         '<span class="label">Durée de l’essai</span>' + chips([{ id: '24', label: '24 h' }, { id: '48', label: '48 h' }, { id: '72', label: '72 h' }], lh, 'adm-lh') +
@@ -1233,10 +1225,11 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     if (a.req) {
       var r = a.req, dup = dupTx(r.tx), prev = r.plan.id === 'credit' ? 0 : lastExpFor(r.tag);
       out += '<div class="card stack" style="background:var(--bg)"><span class="label">À vérifier</span>' +
-        '<p><strong>' + esc(r.name) + '</strong> · ' + esc(r.plan.label) + (r.plan.id === 'credit' ? ' de ' + htg(r.plan.price) : '') + '</p>' +
+        '<p><strong>' + esc(r.name || 'Client') + '</strong> · ' + esc(r.plan.label) + (r.plan.id === 'credit' ? ' de ' + htg(r.plan.price) : '') + '</p>' +
         '<p>Montant attendu : <strong>' + htg(r.plan.price) + '</strong> au moins</p>' +
         '<p>Moyen : <strong>' + esc(methodById(r.method).label) + '</strong></p>' +
-        '<p>N° de transaction ou de référence : <span class="mono">' + esc(r.tx) + '</span></p>' +
+        '<p>N° de transaction ou de référence : ' + (r.tx ? '<span class="mono">' + esc(r.tx) + '</span>' : '<strong>non fourni</strong>') + '</p>' +
+        (r.tx ? '' : banner('warn', 'Pas de numéro de transaction', 'Le client n’a pas écrit le numéro. Regarde la capture du SMS dans la conversation, ou cherche le paiement par montant et par heure dans NatCash avant de générer le code.')) +
         '<p class="small muted">Code client ' + tagFmt(r.tag) + (r.phone ? ' · WhatsApp ' + esc(r.phone) : '') + (prev ? ' · accès en cours jusqu’au ' + esc(dateFr(dateOfSec(prev))) + ' (les jours s’ajoutent)' : '') + '</p>' +
         banner('info', 'Avant de générer', r.method === 'etranger' ? 'Dans ton SMS ou ton application NatCash, vérifie que le transfert est arrivé, que le montant reçu en gourdes est au moins ' + htg(r.plan.price) + ' et que la référence ou le nom de l’expéditeur correspond à ce que le client a écrit.' : r.method === 'moncash' ? 'Dans MonCash, vérifie que le numéro de transaction existe, que le montant reçu est au moins ' + htg(r.plan.price) + ' et que c’est bien arrivé sur ton compte.' : 'Dans NatCash, vérifie que le numéro de transaction existe, que le montant reçu est au moins ' + htg(r.plan.price) + ' et que c’est bien arrivé sur le ' + PAY.shown + '.') +
         (dup ? banner('alert', 'Numéro déjà utilisé', 'Ce numéro de transaction a déjà servi pour ' + esc(dup.name) + ' le ' + esc(dateFr(dateOfSec(dup.at / 1000))) + '. Ne génère pas de nouveau code sauf si tu sais pourquoi.') : '') +
@@ -1567,19 +1560,10 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     plan: function (d) { S.plan = d.id; S.req = null; render(false); },
     mode: function (d) { S.mode = d.id === 'forfait' ? 'forfait' : 'credit'; S.req = null; render(false); },
     pmethod: function (d) { var m = methodById(d.id); if (m.id === 'moncash' && !PAY.moncash) return; S.method = m.id; S.req = null; S.reqErr = ''; render(false); },
-    'lead-lvl': function (d) { S.lead.lvl = d.id; S.leadMsg = null; render(false); },
-    'lead-ok': function () { S.lead.ok = !S.lead.ok; S.leadMsg = null; render(false); },
-    'lead-news': function () { S.lead.news = !S.lead.news; S.leadMsg = null; render(false); },
-    leadsend: function () {
-      var f = S.form, L = S.lead;
-      S.leadMsg = null;
-      if ((f.lname || '').trim().length < 2) S.leadErr = 'Écris ton nom.';
-      else if (!/^\d{8,15}$/.test(normPhone(f.lphone))) S.leadErr = 'Écris ton numéro WhatsApp (par exemple 3712 3456 ou 509 3712 3456) : c’est là que tu reçois ton code.';
-      else if (!L.lvl) S.leadErr = 'Choisis ce que tu es : étudiant, médecin, infirmier…';
-      else if (!L.ok) S.leadErr = 'Coche la première case : sans ton accord, je ne peux pas garder ton numéro pour t’envoyer ton code.';
-      else { S.leadErr = ''; S.leadMsg = buildLead(); store.set('lead', { at: Date.now() }); notify('essai'); }
-      render(false);
-      var b = document.getElementById(S.leadMsg ? 'leadbox' : 'trial'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    leadgo: function () {
+      /* Le bouton est un vrai lien WhatsApp : ce code note seulement la demande, puis affiche les solutions de secours. */
+      S.leadMsg = buildLead(); store.set('lead', { at: Date.now() }); notify('essai');
+      setTimeout(function () { render(false); }, 400);
     },
     topup: function (d) { var a = +d.id; if (USAGE.topups.indexOf(a) !== -1) { S.topup = a; S.req = null; render(false); } },
     copy: async function (d) {
@@ -1589,13 +1573,10 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
       if (!ok) { S.act = { tone: 'warn', msg: 'La copie automatique n’a pas marché. Appuie longtemps sur le texte pour le copier.' }; render(false); }
       setTimeout(function () { if (S.copied === what) { S.copied = null; render(false); } }, 2500);
     },
-    reqsend: function () {
-      var f = S.form;
-      if (f.name.trim().length < 2) { S.reqErr = 'Écris ton nom.'; S.req = null; render(false); return; }
-      if (!/^[A-Za-z0-9-]{4,40}$/.test(f.tx.trim())) { S.reqErr = 'Le numéro de transaction du SMS NatCash est nécessaire (4 à 40 lettres ou chiffres, sans espace).'; S.req = null; render(false); return; }
-      if (f.phone.trim() && !/^\d{8,15}$/.test(normPhone(f.phone))) { S.reqErr = 'Ce numéro WhatsApp ne semble pas correct. Corrige-le ou laisse la case vide.'; S.req = null; render(false); return; }
-      S.reqErr = ''; S.req = buildRequest(); notify('demande', { what: S.mode === 'credit' ? 'Recharge de crédit de ' + htg(S.topup) : 'Forfait ' + planById(S.plan).label + ' (' + htg(planById(S.plan).price) + ')' }); render(false);
-      var b = document.getElementById('reqbox'); if (b && b.scrollIntoView) b.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    reqgo: function () {
+      S.req = buildRequest();
+      notify('demande', { what: S.mode === 'credit' ? 'Recharge de crédit de ' + htg(S.topup) : 'Forfait ' + planById(S.plan).label + ' (' + htg(planById(S.plan).price) + ')' });
+      setTimeout(function () { render(false); }, 400);
     },
     activate: async function () {
       S.act = null;
@@ -1634,7 +1615,7 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
       var r = S.adm.req; if (!r) return;
       try {
         var o = r.plan.id === 'credit' ? await issueCredit(r.plan.price, r.tag) : await issue(r.plan.id, r.tag, lastExpFor(r.tag));
-        journalAdd({ at: Date.now(), name: r.name, plan: r.plan.id, amt: r.plan.price, tx: r.tx, tag: r.tag, exp: o.exp });
+        journalAdd({ at: Date.now(), name: r.name || ('Client ' + tagFmt(r.tag)), plan: r.plan.id, amt: r.plan.price, tx: r.tx, tag: r.tag, exp: o.exp });
         contactUpsert({ tag: r.tag, name: r.name, phone: r.phone, paid: true });
         S.adm.out = { code: o.code, exp: o.exp, name: r.name, phone: r.phone, credit: o.credit || 0 }; S.adm.req = null; S.adm.readErr = ''; S.form.admreq = '';
       } catch (e) { S.adm.readErr = errMsg(e); }
@@ -1647,7 +1628,7 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
       var l = S.adm.lead; if (!l) return;
       try {
         var h = +S.adm.lh || 24, o = await issue('essai24', l.tag, 0, h);
-        journalAdd({ at: Date.now(), name: l.name, plan: 'essai24', amt: 0, tx: '', tag: l.tag, exp: o.exp });
+        journalAdd({ at: Date.now(), name: l.name || ('Client ' + tagFmt(l.tag)), plan: 'essai24', amt: 0, tx: '', tag: l.tag, exp: o.exp });
         contactUpsert({ tag: l.tag, name: l.name, phone: l.phone, level: l.level, school: l.school, news: l.news, trialExp: o.exp });
         S.adm.out = { code: o.code, exp: o.exp, name: l.name, phone: l.phone, credit: 0, trial: true }; S.adm.lead = null; S.adm.readErr = ''; S.form.admreq = '';
       } catch (e) { S.adm.readErr = errMsg(e); }
@@ -1792,6 +1773,7 @@ details[open]>.fig-sum .fig-tog::before{content:"Masquer"}
     } else if (t.dataset && t.dataset.f) {
       S.form[t.dataset.f] = t.value;
       if (t.dataset.f === 'name' || t.dataset.f === 'phone') store.set('form', { name: S.form.name, phone: S.form.phone });
+      if (t.dataset.f === 'tx') { var go = document.getElementById('reqgo'); if (go) go.setAttribute('href', waHref(buildRequest())); S.req = null; }
     }
   });
 
