@@ -1,5 +1,5 @@
 {
- "checkedAt": "2026-11-30T20:28:47.191Z",
+ "checkedAt": "2026-12-07T20:58:00.360Z",
  "total": 445,
  "broken": [
   {
@@ -8,6 +8,15 @@
    "chapters": [
     "geriatrie-chutes",
     "cas-geriatrie-chute-confusion-sepsis"
+   ]
+  },
+  {
+   "url": "https://nclex.com/files/2026_RN_Test%20Plan_English-F.pdf",
+   "status": 404,
+   "chapters": [
+    "inf-nclex-examen",
+    "inf-nclex-priorisation",
+    "inf-delegation"
    ]
   },
   {
@@ -39,13 +48,6 @@
    ]
   },
   {
-   "url": "https://doc.rero.ch/record/303749?ln=it",
-   "status": 410,
-   "chapters": [
-    "reanim-anesthesie-complications"
-   ]
-  },
-  {
    "url": "https://asra.com/advisory-guidelines/article/3/local-anesthetic-systemic-toxicity",
    "status": 404,
    "chapters": [
@@ -70,17 +72,17 @@
    ]
   },
   {
-   "url": "https://esmo.org/guidelines/gastrointestinal-cancers/metastatic-colorectal-cancer",
-   "status": 404,
-   "chapters": [
-    "onco-cancer-colorectal"
-   ]
-  },
-  {
    "url": "https://esmo.org/Guidelines/Lung-and-Chest-Tumours",
    "status": 404,
    "chapters": [
     "onco-cancer-poumon"
+   ]
+  },
+  {
+   "url": "https://esmo.org/guidelines/gastrointestinal-cancers/metastatic-colorectal-cancer",
+   "status": 404,
+   "chapters": [
+    "onco-cancer-colorectal"
    ]
   },
   {
