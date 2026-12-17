@@ -1,5 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="description" content="Klinik : fiches de sémiologie clinique avec références, cas cliniques, QCM et mode concours, par Colas Guensly."><meta property="og:title" content="Klinik, la sémiologie clinique en pratique"><meta property="og:description" content="Fiches avec références, cas cliniques, QCM et mode concours. Par Colas Guensly."><meta property="og:type" content="website"><meta name="theme-color" content="#0E6B66"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Klinik</title>
+<script>(function(){try{var t=JSON.parse(localStorage.getItem('klinik:theme'));if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=IBM+Plex+Mono:wght@500&display=swap">
@@ -57,6 +58,9 @@ main{display:flex;flex-direction:column;gap:16px;padding-top:16px;min-width:0}
 .wm svg{width:46px;height:18px;flex:none}
 .by{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.02em}
 .pill{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--warn);color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 9px;white-space:nowrap}
+.bar-r{display:flex;align-items:center;gap:8px;flex:none}
+.theme-btn{width:42px;height:42px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.theme-btn svg{width:21px;height:21px}
 .back{display:flex;align-items:center;gap:6px;min-height:44px;background:none;border:0;color:var(--brand);font-weight:700;padding:0 8px 0 0;cursor:pointer}
 .back svg{width:20px;height:20px}
 .bar-title{font-family:var(--f-display);font-weight:700;font-size:18px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -349,6 +353,40 @@ mark.em-hl{background:var(--warn-bg);color:var(--ink);font-weight:700;padding:0 
     },
     set: function (k, v) { mem[k] = v; try { localStorage.setItem('klinik:' + k, JSON.stringify(v)); } catch (e) { /* ignoré */ } }
   };
+
+  /* ---------- Thème : automatique (réglage du téléphone), clair ou sombre ---------- */
+  var THEME = {
+    mode: function () { var m = store.get('theme', 'auto'); return m === 'light' || m === 'dark' ? m : 'auto'; },
+    dark: function () {
+      var m = THEME.mode();
+      if (m !== 'auto') return m === 'dark';
+      try { return !!(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches); } catch (e) { return false; }
+    },
+    apply: function () {
+      var m = THEME.mode(), root = document.documentElement;
+      if (m === 'auto') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', m);
+      var mt = document.querySelector('meta[name="theme-color"]');
+      if (mt) mt.setAttribute('content', THEME.dark() ? '#0A1519' : '#0E6B66');
+    },
+    set: function (m) { store.set('theme', m); THEME.apply(); refreshThemeUi(); }
+  };
+  THEME.apply();
+  function refreshThemeUi() {
+    var d = THEME.dark(), m = THEME.mode(), i, els;
+    els = document.querySelectorAll('.theme-btn');
+    for (i = 0; i < els.length; i++) {
+      els[i].setAttribute('aria-label', d ? 'Passer au mode clair' : 'Passer au mode sombre');
+      els[i].setAttribute('title', d ? 'Mode clair' : 'Mode sombre');
+      els[i].innerHTML = d ? IC.sun : IC.moon;
+    }
+    els = document.querySelectorAll('.theme-chip');
+    for (i = 0; i < els.length; i++) els[i].setAttribute('aria-pressed', String(els[i].getAttribute('data-id') === m));
+  }
+  try {
+    var mqDark = window.matchMedia('(prefers-color-scheme: dark)');
+    var onMq = function () { if (THEME.mode() === 'auto') { THEME.apply(); refreshThemeUi(); } };
+    if (mqDark.addEventListener) mqDark.addEventListener('change', onMq); else if (mqDark.addListener) mqDark.addListener(onMq);
+  } catch (e) { /* ignoré */ }
 
   /* ---------- État ---------- */
   var S = {
@@ -806,6 +844,8 @@ mark.em-hl{background:var(--warn-bg);color:var(--ink);font-weight:700;padding:0 
 
   /* ---------- Icônes ---------- */
   var IC = {
+    moon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>',
+    sun: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg>',
     nurse: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/><path d="M12 9.5v5M9.5 12h5"/></svg>',
     book: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M4 5.5v16"/><path d="M9 8h7"/></svg>',
     target: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8" fill="currentColor"/></svg>',
@@ -870,10 +910,14 @@ mark.em-hl{background:var(--warn-bg);color:var(--ink);font-weight:700;padding:0 
       '<button class="btn" data-act="accept">J’ai compris, continuer</button></div>';
   }
 
+  function themeBtn() {
+    var d = THEME.dark();
+    return '<button class="theme-btn" data-act="theme" aria-label="' + (d ? 'Passer au mode clair' : 'Passer au mode sombre') + '" title="' + (d ? 'Mode clair' : 'Mode sombre') + '">' + (d ? IC.sun : IC.moon) + '</button>';
+  }
   function appbar(r) {
-    if (r.n === 'tab' && S.tab === 'home') return '<header class="appbar"><span class="by">Sciences de la santé</span>' + pillHtml() + '</header>';
-    if (r.n === 'tab') return '<header class="appbar">' + brand() + pillHtml() + '</header>';
-    return '<header class="appbar"><button class="back" data-act="back" aria-label="Retour">' + IC.back + 'Retour</button><span class="bar-title">' + esc(r.title || '') + '</span><span style="width:8px"></span></header>';
+    if (r.n === 'tab' && S.tab === 'home') return '<header class="appbar"><span class="by">Sciences de la santé</span><span class="bar-r">' + themeBtn() + pillHtml() + '</span></header>';
+    if (r.n === 'tab') return '<header class="appbar">' + brand() + '<span class="bar-r">' + themeBtn() + pillHtml() + '</span></header>';
+    return '<header class="appbar"><button class="back" data-act="back" aria-label="Retour">' + IC.back + 'Retour</button><span class="bar-title">' + esc(r.title || '') + '</span><span class="bar-r">' + themeBtn() + '</span></header>';
   }
   function tabbar() {
     var tabs = [['home', 'Accueil', IC.home], ['fiches', 'Médecine', IC.med], ['inf', 'Infirmières', IC.nurse], ['profil', 'Profil', IC.user]];
@@ -1571,6 +1615,9 @@ mark.em-hl{background:var(--warn-bg);color:var(--ink);font-weight:700;padding:0 
       (isSub() ? '<p class="small muted">' + (isTrialPlan(S.sub.plan) ? 'Essai gratuit : il reste environ ' + leftLabel() : restants(daysLeft())) + '</p>' : '') +
       '<button class="btn ' + (isSub() ? 'sec' : '') + '" data-act="' + (isSub() ? 'plans' : 'plans-sub') + '">' + (isSub() ? 'Voir les offres' : 'S’abonner (illimité)') + '</button></div>';
     out += creditCard(false);
+    out += '<div class="card stack"><span class="label">Apparence</span><div class="chips">' + [['auto', 'Automatique'], ['light', 'Clair'], ['dark', 'Sombre']].map(function (t) {
+      return '<button class="chip theme-chip" aria-pressed="' + (THEME.mode() === t[0]) + '" data-act="themeset" data-id="' + t[0] + '">' + t[1] + '</button>';
+    }).join('') + '</div><p class="small muted">Automatique suit le réglage de ton téléphone. Le bouton en haut de chaque écran bascule entre clair et sombre.</p></div>';
     out += '<div class="card stack"><span class="label">Ma progression (sur cet appareil)</span>' + (S.history.length
       ? '<h3>' + pct(ok, total) + ' % de réussite</h3><p class="small muted">' + S.history.length + ' séance' + (S.history.length > 1 ? 's' : '') + ' · ' + total + ' réponses</p>' +
         '<div class="stack">' + S.history.slice(0, 5).map(function (h) { return '<p class="small">' + KIND[h.kind] + ' · ' + esc(h.title) + ' : ' + h.correct + '/' + h.total + '</p>'; }).join('') + '</div>'
@@ -2000,6 +2047,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RXE;
   /* ---------- Actions ---------- */
   var A = {
     accept: function () { S.accepted = true; store.set('ok', true); render(true); },
+    theme: function () { THEME.set(THEME.dark() ? 'light' : 'dark'); },
+    themeset: function (d) { if (d.id === 'auto' || d.id === 'light' || d.id === 'dark') THEME.set(d.id); },
     back: back,
     tab: function (d) { setTab(d.id); },
     sys: function (d) { S.sys = d.id || null; render(false); },
