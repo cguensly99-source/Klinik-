@@ -1,5 +1,5 @@
 {
- "checkedAt": "2026-12-07T20:58:00.360Z",
+ "checkedAt": "2026-12-21T17:03:43.721Z",
  "total": 445,
  "broken": [
   {
@@ -72,17 +72,17 @@
    ]
   },
   {
-   "url": "https://esmo.org/Guidelines/Lung-and-Chest-Tumours",
-   "status": 404,
-   "chapters": [
-    "onco-cancer-poumon"
-   ]
-  },
-  {
    "url": "https://esmo.org/guidelines/gastrointestinal-cancers/metastatic-colorectal-cancer",
    "status": 404,
    "chapters": [
     "onco-cancer-colorectal"
+   ]
+  },
+  {
+   "url": "https://esmo.org/Guidelines/Lung-and-Chest-Tumours",
+   "status": 404,
+   "chapters": [
+    "onco-cancer-poumon"
    ]
   },
   {
