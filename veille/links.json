@@ -1,5 +1,5 @@
 {
- "checkedAt": "2026-12-21T17:03:43.721Z",
+ "checkedAt": "2026-12-28T18:03:17.478Z",
  "total": 445,
  "broken": [
   {
@@ -8,6 +8,13 @@
    "chapters": [
     "geriatrie-chutes",
     "cas-geriatrie-chute-confusion-sepsis"
+   ]
+  },
+  {
+   "url": "https://publications.smfm.org/publications/433-acog-smfm-practice-advisory-low-dose-aspirin-use/",
+   "status": 404,
+   "chapters": [
+    "gyneco-suivi-prenatal"
    ]
   },
   {
